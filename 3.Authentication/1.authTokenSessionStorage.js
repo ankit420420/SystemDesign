@@ -64,6 +64,7 @@ function authenticate(req, res, next) {
       } else if (error.name === "NotBeforeError") {
         error = new AppError("Token not yet active", 401)
       }
+      throw error
     }
     const { jti } = verifiedToken
 
@@ -76,7 +77,6 @@ function authenticate(req, res, next) {
     }
 
     req.user = verifiedToken
-    throw error
     next()
   } catch (error) {
     next(error)

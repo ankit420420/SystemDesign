@@ -36,7 +36,7 @@ function generateSequence() {
   return ++userCount
 }
 
-function authenticate(req, res, next) {
+function authenticate(req, _res, next) {
   try {
     const token = req.cookies.accessToken
     if (!token) {
@@ -91,27 +91,31 @@ function authorize(role) {
   }
 }
 
-function verifyCSRFToken(req, res, next) {
+function verifyCSRFToken(req, _res, next) {
   try {
     const csrfToken = req.header("X-CSRF-Token")
+    const csrfTokenFormat = /^[0-9a-fA-F]{64}$/
 
-    if (typeof csrfToken !== "string" || !/^[0-9a-fA-F]{64}$/.test(csrfToken)) {
-      throw new AppError("Missing or Invalid CSRF Token format", 403)
+    if (typeof csrfToken !== "string" || !csrfTokenFormat.test(csrfToken)) {
+      throw new AppError("Invalid CSRF Token", 403)
     }
 
     const { jti } = req.user
     const expectedCSRFToken = csrfTokens.get(jti)
-    if (typeof expectedCSRFToken !== "string") {
+    if (typeof expectedCSRFToken !== "string" || !csrfTokenFormat.test(expectedCSRFToken)) {
       throw new AppError("Invalid CSRF Token", 403)
     }
 
-    const receivedToken = Buffer.from(csrfToken, "hex")
-    const expectedToken = Buffer.from(expectedCSRFToken, "hex")
-    if (
-      receivedToken.length !== expectedToken.length ||
-      !timingSafeEqual(receivedToken, expectedToken)
-    ) {
-      throw new AppError("CSRF Token verification failed", 403)
+    const receivedTokenBuffer = Buffer.from(csrfToken, "hex")
+    const expectedTokenBuffer = Buffer.from(expectedCSRFToken, "hex")
+    // if (
+    //   receivedTokenBuffer.length !== expectedTokenBuffer.length ||
+    //   !timingSafeEqual(receivedTokenBuffer, expectedTokenBuffer)
+    // ) {
+    //   throw new AppError("Invalid CSRF Token", 403)
+    // }
+    if (!timingSafeEqual(receivedTokenBuffer, expectedTokenBuffer)) {
+      throw new AppError("Invalid CSRF Token", 403)
     }
     next()
   } catch (error) {
@@ -120,15 +124,20 @@ function verifyCSRFToken(req, res, next) {
 }
 
 function verifyOrigin(req, res, next) {
-  const origin = req.header("Origin")
-  console.log("Origin:", origin)
-  // if (!origin || !allowedOrigins.has(origin)) {
-  //   return next(new AppError("Invalid Origin", 403))
-  // }
-  if (origin && !allowedOrigins.has(origin)) {
-    return next(new AppError("Invalid Origin", 403))
+  try {
+    const origin = req.header("Origin")
+    console.log("Origin:", origin)
+    // if (!origin || !allowedOrigins.has(origin)) {
+    //   return next(new AppError("Invalid Origin", 403))
+    // }
+    if (origin && !allowedOrigins.has(origin)) {
+      // return next(new AppError("Invalid Origin", 403))
+      throw new AppError("Invalid Origin", 403)
+    }
+    next()
+  } catch (error) {
+    next(error)
   }
-  next()
 }
 
 app.post("/register/single", async (req, res, next) => {
